@@ -1,6 +1,6 @@
 {
   "name": "sp800-208-xmss-esp32",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "XMSS and XMSS^MT stateful hash-based post-quantum signatures (RFC 8391, NIST SP 800-208) for ESP32: all SP 800-208 parameter sets, write-ahead state updates in NVS, SP 800-208 multi-tree keys, tree caches, optional SHA hardware acceleration.",
   "keywords": "post-quantum, cryptography, digital-signature, xmss, xmssmt, hash-based, stateful, sp800-208, pqc",
   "license": "Apache-2.0",

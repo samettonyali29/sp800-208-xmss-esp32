@@ -1,13 +1,13 @@
 # sp800-208-xmss-esp32
 
-Stateful hash-based post-quantum digital signatures for ESP32: **XMSS** (eXtended Merkle Signature Scheme) and its multi-tree variant **XMSS^MT**, as specified in [RFC 8391](https://datatracker.ietf.org/doc/html/rfc8391) and approved by NIST in **SP 800-208**. Supports **all 36 SP 800-208 parameter sets**: SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192; XMSS with tree heights 10, 16 and 20; XMSS^MT with total heights 20, 40 and 60 in 2-12 layers.
+Stateful hash-based post-quantum digital signatures for ESP32: **XMSS** (eXtended Merkle Signature Scheme) and its multi-tree variant **XMSS^MT**, as specified in [RFC 8391](https://datatracker.ietf.org/doc/html/rfc8391) and approved by NIST in **SP 800-208**. Supports **all 44 SP 800-208 parameter sets** (12 XMSS, 32 XMSS^MT): SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192; XMSS with tree heights 10, 16 and 20; XMSS^MT with total heights 20, 40 and 60 in 2-12 layers.
 
 The library manages the private key **state**: the signature index is written to NVS *before* each signature is computed, interrupted operations never lead to a one-time key being used twice, and XMSS^MT keys are generated the way SP 800-208 Section 7.2 requires (a fresh random seed per tree, every lower-tree root signed exactly once). It is the companion of sp800-208-lms-esp32 (LMS/HSS) and follows the structure of fips203-mlkem-esp32, fips204-mldsa-esp32 and fips205-slhdsa-esp32.
 
 ## Features
 
-- **SP 800-208 parameter sets**: 12 XMSS and 24 XMSS^MT OIDs, RFC 8391 key and signature formats
-- **Verified against the XMSS reference implementation** (by the RFC 8391 authors): keys and signatures of single-tree XMSS are byte-identical for all four hash functions, reference XMSS^MT signatures of all 24 sets verify, and every signature this library produces verifies with the reference code
+- **SP 800-208 parameter sets**: 12 XMSS and 32 XMSS^MT OIDs, RFC 8391 key and signature formats
+- **Verified against the XMSS reference implementation** (by the RFC 8391 authors): keys and signatures of single-tree XMSS are byte-identical for all four hash functions, reference XMSS^MT signatures of the 24 sets with layer height ≤ 10 verify (no reference vectors for the 8 sets with 20-level layers), and every signature this library produces verifies with the reference code
 - **SP 800-208 multi-tree key generation** (Algorithms 10' and 12'): every XMSS tree has its own random S_XMSS and SK_PRF, all share SEED; WOTS+ keys derived with PRF_keygen(S_XMSS, SEED || ADRS)
 - **Crash-safe state handling**: write-ahead index updates, abandoned (never re-signed) lower trees after an interrupted tree creation, refusal of inconsistent state; tested with hundreds of simulated power losses: no one-time key was ever used twice
 - **Tree caches** for fast signing; the next subtree is computed a leaf at a time while signing
@@ -46,7 +46,7 @@ Exactly as for LMS (see the sp800-208-lms-esp32 README): never copy, clone or re
 | XMSSMT-*_60/12_256 | 32 | 2^60 | 27,688 B | 68 B | |
 | XMSSMT-*_40/2, *_60/3 | | 2^40, 2^60 | | | verification only (tree height 20) |
 
-All 36 sets can be verified. Key generation and signing need a tree height h/d ≤ `XMSS_ESP32_MAX_KEYGEN_HEIGHT` (default 16).
+All 44 sets can be verified. Key generation and signing need a tree height h/d ≤ `XMSS_ESP32_MAX_KEYGEN_HEIGHT` (default 16).
 
 **Recommendations on the ESP32**: XMSSMT-SHA2_20/4_256 (or _192 for smaller signatures) for most uses: fast key generation, 2^20 signatures. XMSS-SHA2_10_256 for small signatures (2.5 KB) and up to 1024 signatures. The SHAKE sets are ~5× slower than the SHA-256 sets in software (~20× slower than with SHA hardware), which has no SHA-3 support.
 
@@ -128,7 +128,7 @@ C API: `src/xmss_esp32.h` (`xmss_key_generate`, `xmss_key_load`, `xmss_key_sign`
 | [xmss_simple](examples/xmss_simple/) | XMSSMT-SHA2_20/4_256 key generation + sign + verify (RAM state) |
 | [xmss_nvs_storage](examples/xmss_nvs_storage/) | XMSS-SHA2_10_256 key with persistent state in NVS: the index continues across resets (`r` reserve, `e` erase) |
 | [xmssmt_demo](examples/xmssmt_demo/) | XMSS^MT: signs a 64 KB "firmware image", prints the layer structure of the signature, shows the new bottom tree every 32 signatures |
-| [xmss_test_vectors](examples/xmss_test_vectors/) | Known-answer tests from the XMSS reference implementation (4 XMSS sets with regeneration from the seeds, all 24 XMSS^MT sets of height ≤ 10), stateful round trips |
+| [xmss_test_vectors](examples/xmss_test_vectors/) | Known-answer tests from the XMSS reference implementation (4 XMSS sets with regeneration from the seeds, the 24 XMSS^MT sets with layer height ≤ 10), stateful round trips |
 | [xmss_benchmark](examples/xmss_benchmark/) | Key generation / signing / verification times, sizes, hash primitive speed; CSV output |
 | [m5stickc-plus2](examples/m5stickc-plus2/) | Live demo on the M5StickC PLUS2 display: the key stays in NVS, the index q continues after a power cycle; button B switches the parameter set (requires M5Unified) |
 
@@ -176,7 +176,7 @@ Same engine sharing, self-test (here on 14 messages of 1-3 blocks) and software 
 
 There are no NIST ACVP vectors for XMSS. Testing uses the [XMSS reference implementation](https://github.com/XMSS/xmss-reference) (CC0), which implements RFC 8391 with the SP 800-208 parameter sets and PRF_keygen:
 - **Byte-exact**: public keys and signatures of XMSS-SHA2_10_256, SHA2_10_192, SHAKE256_10_256 and SHAKE256_10_192 from the same seeds are identical (host: full key and signature regeneration; device: the randomizer r and the WOTS+ signature are regenerated from the seeds, the path is checked by verification).
-- **XMSS^MT**: reference signatures of all 24 SP 800-208 sets with tree height ≤ 10 verify (the reference derives every tree from one seed, SP 800-208 draws a seed per tree, so only verification can be compared). Every signature produced by this library (XMSS and XMSS^MT, 9 parameter sets) verifies with the reference implementation.
+- **XMSS^MT**: reference signatures of the 24 SP 800-208 sets with layer height ≤ 10 verify; the 8 sets with 20-level layers have no reference vectors. The reference derives every tree from one seed, whereas SP 800-208 draws a seed per tree, so only verification can be compared. Every signature produced by this library (XMSS and XMSS^MT, 9 parameter sets) verifies with the reference implementation.
 - Every signature is also checked with a flipped bit, a changed message and a truncated signature.
 - **Device**: `examples/xmss_test_vectors`: **177 passed, 0 failed** (172 s with SHA hardware; most of it the SHAKE round trip).
 - **Host**: the same `kat_runner.h` under AddressSanitizer/UBSan with full regeneration (192 checks), and a state-machine test with random simulated power losses at storage writes, reloads and auto-reservation for 9 parameter sets (XMSS and XMSS^MT with 2, 4, 8 and 12 layers): 5,824 signatures, 348 simulated crashes, 719 reloads, every signature valid (own verifier and reference), **no one-time key used twice**.
@@ -190,7 +190,7 @@ Same as sp800-208-lms-esp32: state is everything (never restore or clone a key);
 
 | File | Purpose |
 |------|---------|
-| `src/xmss_core.c/.h` | Parameter tables (36 OIDs), tweakable hash functions on 32-bit words (SHA-256 midstates, hardware path, SHAKE256), WOTS+, L-tree, tree nodes, XMSS/XMSS^MT verification, deterministic single-tree functions for tests |
+| `src/xmss_core.c/.h` | Parameter tables (44 OIDs), tweakable hash functions on 32-bit words (SHA-256 midstates, hardware path, SHAKE256), WOTS+, L-tree, tree nodes, XMSS/XMSS^MT verification, deterministic single-tree functions for tests |
 | `src/xmss_key.c`, `src/xmss_esp32.h` | Stateful key: records, write-ahead counter, SP 800-208 multi-tree creation, tree caches |
 | `src/xmss_hash.c/.h`, `src/xmss_keccak.c` | SHA-256, SHAKE256 (Keccak permutation from slhdsa-c) |
 | `src/xmss_hwsha.c/.h` | Optional SHA-256 hardware backend (multi-block messages) |

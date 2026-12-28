@@ -1,0 +1,5 @@
+scripts/.kat-data/
+.pio/
+# Python
+__pycache__/
+*.pyc
